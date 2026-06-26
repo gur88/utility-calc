@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Коммунальные платежи</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --surface-page: #f1f5f9;
+      --surface-card: #ffffff;
+      --border:        rgba(0,0,0,0.08);
+      --border-strong: rgba(0,0,0,0.14);
+      --text-primary:   #1e293b;
+      --text-secondary: #64748b;
+      --text-muted:     #94a3b8;
+      --accent:         #2563eb;
+      --accent-dark:    #1d4ed8;
+      --accent-bg:      #eff6ff;
+      --accent-text:    #1d4ed8;
+      --warn-bg:        #fffbeb;
+      --warn-text:      #92400e;
+      --ok-bg:          #f0fdf4;
+      --ok-text:        #166534;
+      --badge-warn-bg:  #fef3c7;
+      --badge-warn-txt: #92400e;
+      --icon-cold:  #3b82f6;
+      --icon-hot:   #f59e0b;
+      --icon-bolt:  #f59e0b;
+      --radius: 10px;
+      --sticky-h: 72px;
+    }
+
+    html { height: 100%; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--surface-page);
+      color: var(--text-primary);
+      min-height: 100%;
+      /* leave room for sticky button + safe area */
+      padding: 20px 16px calc(var(--sticky-h) + env(safe-area-inset-bottom) + 16px);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .container { max-width: 480px; margin: 0 auto; }
+
+    /* ── Header ─────────────────────────────── */
+    header { margin-bottom: 20px; }
+    header h1 { font-size: 20px; font-weight: 600; }
+    header p  { font-size: 13px; color: var(--text-secondary); margin-top: 3px; }
+
+    /* ── Card ───────────────────────────────── */
+    .card {
+      background: var(--surface-card);
+      border: 0.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+
+    /* ── Label above group ──────────────────── */
+    .group-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+
+    /* ── Section head (title + running total) ─ */
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: 15px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .section-title i { font-size: 16px; }
+    .icon-cold { color: var(--icon-cold); }
+    .icon-hot  { color: var(--icon-hot);  }
+    .icon-bolt { color: var(--icon-bolt); }
+    .consumption { font-size: 13px; color: var(--text-secondary); }
+
+    /* ── Two-column meter row ───────────────── */
+    .row2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .field-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    /* ── Inputs ─────────────────────────────── */
+    /*
+      font-size: 16px is mandatory on iOS —
+      anything smaller triggers auto-zoom on focus.
+    */
+    input[type="number"],
+    input[type="month"] {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 12px 12px;
+      font-size: 16px;
+      font-family: inherit;
+      color: var(--text-primary);
+      background: #fff;
+      outline: none;
+      -webkit-appearance: none;
+      -moz-appearance: textfield;
+      touch-action: manipulation;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+    }
+
+    /* Compact tariff inputs */
+    input.tariff-input {
+      width: 88px;
+      padding: 10px 10px;
+      text-align: right;
+      font-size: 15px;
+    }
+
+    /* ── Zone divider inside electricity card ─ */
+    .zone-divider {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 10px 0 8px;
+      margin-top: 4px;
+      border-top: 0.5px solid var(--border);
+    }
+    .zone-divider i { font-size: 14px; }
+    .zone-divider.first { border-top: none; padding-top: 0; margin-top: 0; }
+
+    /* ── Tariff toggle button ───────────────── */
+    .toggle-btn {
+      width: 100%;
+      min-height: 48px;
+      background: none;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 0 16px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text-secondary);
+      cursor: pointer;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      touch-action: manipulation;
+    }
+    @media (hover: hover) {
+      .toggle-btn:hover { background: #f8fafc; }
+    }
+    .toggle-btn:active { background: #f1f5f9; }
+
+    /* ── Tariff rows ────────────────────────── */
+    .tariff-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 48px;
+      padding: 6px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+    .tariff-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .tariff-row:first-child { padding-top: 0; }
+    .tariff-info { max-width: 62%; }
+    .tariff-name { font-size: 13px; color: var(--text-secondary); }
+    .tariff-src  { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 5px;
+      vertical-align: middle;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+    .badge-warn { background: var(--badge-warn-bg); color: var(--badge-warn-txt); }
+
+    /* ── Sticky calculate button ────────────── */
+    .sticky-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(241,245,249,0.92);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      border-top: 0.5px solid var(--border-strong);
+      padding: 10px 16px env(safe-area-inset-bottom);
+    }
+    .calc-btn {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      min-height: 52px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .calc-btn i { font-size: 18px; }
+    @media (hover: hover) {
+      .calc-btn:hover { background: var(--accent-dark); }
+    }
+    .calc-btn:active { background: var(--accent-dark); transform: scale(0.98); }
+
+    /* ── Result card ────────────────────────── */
+    #result-block { display: none; }
+
+    .res-period {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 9px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+    .result-label  { font-size: 13px; color: var(--text-secondary); max-width: 67%; line-height: 1.4; }
+    .result-amount { font-size: 14px; font-weight: 500; white-space: nowrap; }
+
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 2px solid var(--accent);
+    }
+    .total-label  { font-size: 16px; font-weight: 500; }
+    .total-amount { font-size: 26px; font-weight: 700; color: var(--accent); }
+
+    /* ── Notices ────────────────────────────── */
+    .notice {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      font-size: 12px;
+      line-height: 1.5;
+      display: flex;
+      gap: 7px;
+      align-items: flex-start;
+    }
+    .notice i { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+    .notice-info { background: var(--accent-bg); color: var(--accent-text); }
+    .notice-warn { background: var(--warn-bg);   color: var(--warn-text);   }
+
+    /* ── Copy button ────────────────────────── */
+    .copy-btn {
+      width: 100%;
+      min-height: 48px;
+      background: none;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 0 16px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text-secondary);
+      cursor: pointer;
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      touch-action: manipulation;
+    }
+    @media (hover: hover) {
+      .copy-btn:hover { background: #f8fafc; }
+    }
+    .copy-btn:active { background: #f1f5f9; }
+
+    /* ── Footer ─────────────────────────────── */
+    footer {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Коммунальные платежи</h1>
+    <p>Домодедово · Прибрежный парк · 2026</p>
+  </header>
+
+  <!-- Period -->
+  <div class="card">
+    <div class="group-label">Расчётный период</div>
+    <input type="month" id="period" autocomplete="off">
+  </div>
+
+  <!-- Cold water -->
+  <div class="card">
+    <div class="section-head">
+      <span class="section-title">
+        <i class="ti ti-droplet icon-cold" aria-hidden="true"></i>Холодная вода
+      </span>
+      <span class="consumption" id="cons-cold">— м³</span>
+    </div>
+    <div class="row2">
+      <div>
+        <div class="field-label">Начало</div>
+        <input type="number" inputmode="decimal" step="0.001" placeholder="0.000"
+               id="cold-s" autocomplete="off" oninput="upd()">
+      </div>
+      <div>
+        <div class="field-label">Конец</div>
+        <input type="number" inputmode="decimal" step="0.001" placeholder="0.000"
+               id="cold-e" autocomplete="off" oninput="upd()">
+      </div>
+    </div>
+  </div>
+
+  <!-- Hot water -->
+  <div class="card">
+    <div class="section-head">
+      <span class="section-title">
+        <i class="ti ti-flame icon-hot" aria-hidden="true"></i>Горячая вода
+      </span>
+      <span class="consumption" id="cons-hot">— м³</span>
+    </div>
+    <div class="row2">
+      <div>
+        <div class="field-label">Начало</div>
+        <input type="number" inputmode="decimal" step="0.001" placeholder="0.000"
+               id="hot-s" autocomplete="off" oninput="upd()">
+      </div>
+      <div>
+        <div class="field-label">Конец</div>
+        <input type="number" inputmode="decimal" step="0.001" placeholder="0.000"
+               id="hot-e" autocomplete="off" oninput="upd()">
+      </div>
+    </div>
+  </div>
+
+  <!-- Electricity -->
+  <div class="card">
+    <div class="section-head">
+      <span class="section-title">
+        <i class="ti ti-bolt icon-bolt" aria-hidden="true"></i>Электроэнергия
+      </span>
+      <span class="consumption" id="cons-elec">— кВт·ч</span>
+    </div>
+
+    <div class="zone-divider first">
+      <i class="ti ti-sun" aria-hidden="true"></i>Т1 — день (7:00–23:00)
+    </div>
+    <div class="row2">
+      <div>
+        <div class="field-label">Начало</div>
+        <input type="number" inputmode="numeric" step="1" placeholder="0"
+               id="e1-s" autocomplete="off" oninput="upd()">
+      </div>
+      <div>
+        <div class="field-label">Конец</div>
+        <input type="number" inputmode="numeric" step="1" placeholder="0"
+               id="e1-e" autocomplete="off" oninput="upd()">
+      </div>
+    </div>
+
+    <div class="zone-divider">
+      <i class="ti ti-moon" aria-hidden="true"></i>Т2 — ночь (23:00–7:00)
+    </div>
+    <div class="row2">
+      <div>
+        <div class="field-label">Начало</div>
+        <input type="number" inputmode="numeric" step="1" placeholder="0"
+               id="e2-s" autocomplete="off" oninput="upd()">
+      </div>
+      <div>
+        <div class="field-label">Конец</div>
+        <input type="number" inputmode="numeric" step="1" placeholder="0"
+               id="e2-e" autocomplete="off" oninput="upd()">
+      </div>
+    </div>
+  </div>
+
+  <!-- Tariffs toggle -->
+  <button class="toggle-btn" onclick="toggleTariffs()"
+          aria-expanded="false" id="tariff-toggle">
+    <i class="ti ti-settings" aria-hidden="true"></i>
+    <span id="toggle-label">Тарифы ▾</span>
+  </button>
+
+  <div class="card" id="tariff-block" style="display:none" aria-hidden="true">
+    <div class="group-label" style="margin-bottom:10px">Тарифы</div>
+
+    <div class="tariff-row">
+      <div class="tariff-info">
+        <span class="tariff-name">ХВС, руб/м³</span>
+        <span class="badge">Точный</span>
+        <div class="tariff-src">Домодедовский водоканал 2026</div>
+      </div>
+      <input type="number" inputmode="decimal" step="0.01" class="tariff-input"
+             id="t-cold" value="39.06" autocomplete="off" oninput="upd()">
+    </div>
+
+    <div class="tariff-row">
+      <div class="tariff-info">
+        <span class="tariff-name">Водоотведение, руб/м³</span>
+        <span class="badge">Точный</span>
+        <div class="tariff-src">Домодедовский водоканал 2026</div>
+      </div>
+      <input type="number" inputmode="decimal" step="0.01" class="tariff-input"
+             id="t-drain" value="42.63" autocomplete="off" oninput="upd()">
+    </div>
+
+    <div class="tariff-row">
+      <div class="tariff-info">
+        <span class="tariff-name">ГВС, руб/м³</span>
+        <span class="badge badge-warn">Уточнить</span>
+        <div class="tariff-src">Зависит от теплоснабжающей орг.</div>
+      </div>
+      <input type="number" inputmode="decimal" step="0.01" class="tariff-input"
+             id="t-hot" value="170.00" autocomplete="off" oninput="upd()">
+    </div>
+
+    <div class="tariff-row">
+      <div class="tariff-info">
+        <span class="tariff-name">Электро Т1, руб/кВт·ч</span>
+        <span class="badge">Точный</span>
+        <div class="tariff-src">МО 2026, электроплита, до 3900 кВт·ч</div>
+      </div>
+      <input type="number" inputmode="decimal" step="0.01" class="tariff-input"
+             id="t-e1" value="8.24" autocomplete="off" oninput="upd()">
+    </div>
+
+    <div class="tariff-row">
+      <div class="tariff-info">
+        <span class="tariff-name">Электро Т2, руб/кВт·ч</span>
+        <span class="badge">Точный</span>
+        <div class="tariff-src">МО 2026, электроплита, до 3900 кВт·ч</div>
+      </div>
+      <input type="number" inputmode="decimal" step="0.01" class="tariff-input"
+             id="t-e2" value="3.54" autocomplete="off" oninput="upd()">
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="card" id="result-block">
+    <div class="res-period" id="res-period">Счёт за —</div>
+    <div id="res-rows"></div>
+    <div class="total-row">
+      <span class="total-label">Итого</span>
+      <span class="total-amount" id="res-total">0 ₽</span>
+    </div>
+    <div class="notice notice-info">
+      <i class="ti ti-check" aria-hidden="true"></i>
+      ХВС, водоотведение и электро — точные тарифы МО 2026.
+    </div>
+    <div class="notice notice-warn">
+      <i class="ti ti-info-circle" aria-hidden="true"></i>
+      ГВС ориентировочный — уточните тариф у теплоснабжающей организации и скорректируйте в «Тарифах».
+    </div>
+    <button class="copy-btn" onclick="copyResult()" id="copy-btn">
+      <i class="ti ti-copy" aria-hidden="true"></i>Скопировать для арендатора
+    </button>
+  </div>
+
+  <footer>Тарифы МО действуют с 01.01.2026 по 30.09.2026</footer>
+
+</div>
+
+<!-- Sticky calculate button -->
+<div class="sticky-bar">
+  <button class="calc-btn" onclick="showResult()">
+    <i class="ti ti-calculator" aria-hidden="true"></i>Рассчитать
+  </button>
+</div>
+
+<script>
+  const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+                  'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+  (function initPeriod() {
+    const now = new Date();
+    document.getElementById('period').value =
+      `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  })();
+
+  function getVal(id) {
+    return Math.max(0, parseFloat(document.getElementById(id).value) || 0);
+  }
+
+  function diff(sId, eId) {
+    return Math.max(0, getVal(eId) - getVal(sId));
+  }
+
+  function upd() {
+    const cold = diff('cold-s', 'cold-e');
+    const hot  = diff('hot-s',  'hot-e');
+    const e1   = diff('e1-s',   'e1-e');
+    const e2   = diff('e2-s',   'e2-e');
+    document.getElementById('cons-cold').textContent =
+      cold > 0 ? cold.toFixed(3) + '\u00a0м³' : '—\u00a0м³';
+    document.getElementById('cons-hot').textContent =
+      hot  > 0 ? hot.toFixed(3)  + '\u00a0м³' : '—\u00a0м³';
+    const et = e1 + e2;
+    document.getElementById('cons-elec').textContent =
+      et   > 0 ? Math.round(et)  + '\u00a0кВт·ч' : '—\u00a0кВт·ч';
+  }
+
+  function toggleTariffs() {
+    const block  = document.getElementById('tariff-block');
+    const btn    = document.getElementById('tariff-toggle');
+    const label  = document.getElementById('toggle-label');
+    const isOpen = block.style.display !== 'none';
+    block.style.display = isOpen ? 'none' : 'block';
+    block.setAttribute('aria-hidden', String(isOpen));
+    btn.setAttribute('aria-expanded', String(!isOpen));
+    label.textContent = isOpen ? 'Тарифы ▾' : 'Тарифы ▴';
+  }
+
+  function periodLabel() {
+    const v = document.getElementById('period').value;
+    if (!v) return '';
+    const [y, m] = v.split('-');
+    return `${MONTHS[parseInt(m) - 1]} ${y}`;
+  }
+
+  function showResult() {
+    const cold  = diff('cold-s', 'cold-e');
+    const hot   = diff('hot-s',  'hot-e');
+    const e1    = diff('e1-s',   'e1-e');
+    const e2    = diff('e2-s',   'e2-e');
+    const drain = cold + hot;
+
+    const tc  = getVal('t-cold');
+    const th  = getVal('t-hot');
+    const td  = getVal('t-drain');
+    const te1 = getVal('t-e1');
+    const te2 = getVal('t-e2');
+
+    const coldAmt  = cold  * tc;
+    const hotAmt   = hot   * th;
+    const drainAmt = drain * td;
+    const e1Amt    = e1    * te1;
+    const e2Amt    = e2    * te2;
+    const total    = coldAmt + hotAmt + drainAmt + e1Amt + e2Amt;
+
+    document.getElementById('res-period').textContent = 'Счёт за ' + periodLabel();
+
+    const rows = [
+      { label: `ХВС — ${cold.toFixed(3)}\u00a0м³ × ${tc}\u00a0₽`,                  amt: coldAmt  },
+      { label: `ГВС — ${hot.toFixed(3)}\u00a0м³ × ${th}\u00a0₽`,                   amt: hotAmt   },
+      { label: `Водоотведение — ${drain.toFixed(3)}\u00a0м³ × ${td}\u00a0₽`,        amt: drainAmt },
+      { label: `Электро Т1 (день) — ${Math.round(e1)}\u00a0кВт·ч × ${te1}\u00a0₽`, amt: e1Amt    },
+      { label: `Электро Т2 (ночь) — ${Math.round(e2)}\u00a0кВт·ч × ${te2}\u00a0₽`, amt: e2Amt    },
+    ];
+
+    document.getElementById('res-rows').innerHTML = rows.map(r => `
+      <div class="result-row">
+        <span class="result-label">${r.label}</span>
+        <span class="result-amount">${r.amt.toFixed(2)}\u00a0₽</span>
+      </div>`).join('');
+
+    document.getElementById('res-total').textContent = total.toFixed(2) + '\u00a0₽';
+
+    const block = document.getElementById('result-block');
+    block.style.display = 'block';
+    setTimeout(() => block.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }
+
+  function copyResult() {
+    const cold  = diff('cold-s', 'cold-e');
+    const hot   = diff('hot-s',  'hot-e');
+    const e1    = diff('e1-s',   'e1-e');
+    const e2    = diff('e2-s',   'e2-e');
+    const drain = cold + hot;
+
+    const tc  = getVal('t-cold'), th  = getVal('t-hot');
+    const td  = getVal('t-drain');
+    const te1 = getVal('t-e1'),   te2 = getVal('t-e2');
+
+    const c  = (cold  * tc).toFixed(2);
+    const h  = (hot   * th).toFixed(2);
+    const dr = (drain * td).toFixed(2);
+    const e1a = (e1 * te1).toFixed(2);
+    const e2a = (e2 * te2).toFixed(2);
+    const tot = (+c + +h + +dr + +e1a + +e2a).toFixed(2);
+
+    const text =
+`Счёт за коммунальные услуги — ${periodLabel()}
+
+ХВС: ${cold.toFixed(3)} м³ × ${tc} ₽ = ${c} ₽
+ГВС: ${hot.toFixed(3)} м³ × ${th} ₽ = ${h} ₽
+Водоотведение: ${drain.toFixed(3)} м³ × ${td} ₽ = ${dr} ₽
+Электро Т1 (день): ${Math.round(e1)} кВт·ч × ${te1} ₽ = ${e1a} ₽
+Электро Т2 (ночь): ${Math.round(e2)} кВт·ч × ${te2} ₽ = ${e2a} ₽
+
+ИТОГО: ${tot} ₽`;
+
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById('copy-btn');
+      btn.innerHTML = '<i class="ti ti-check" aria-hidden="true"></i>Скопировано';
+      setTimeout(() => {
+        btn.innerHTML = '<i class="ti ti-copy" aria-hidden="true"></i>Скопировать для арендатора';
+      }, 2500);
+    });
+  }
+</script>
+</body>
+</html>
